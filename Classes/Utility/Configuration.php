@@ -35,7 +35,7 @@ class Configuration extends ConfigurationManager
 
         $unityTypeNums = [];
         foreach ($unityTypes as $unityType) {
-            if (($config = $GLOBALS['TSFE']->tmpl->setup['Unity' . $unityType . '.']['typeNum']) !== null) {
+            if (($config = $GLOBALS['TYPO3_REQUEST']->getAttribute('frontend.typoscript')->getSetupArray()['Unity' . $unityType . '.']['typeNum']) !== null) {
                 $unityTypeNums[] = $config;
             }
         }
