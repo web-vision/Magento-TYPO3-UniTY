@@ -1,1 +1,1 @@
-<INCLUDE_TYPOSCRIPT: source="FILE:EXT:wv_t3unity/Configuration/PageTS/Include.tsconfig">
+@import 'EXT:wv_t3unity/Configuration/PageTS/*.tsconfig'
