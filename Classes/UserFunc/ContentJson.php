@@ -8,7 +8,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
-use TYPO3\CMS\Frontend\Controller\TypoScriptFrontendController;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
+use TYPO3\CMS\Frontend\Page\PageInformation;
 use WebVision\WvT3unity\Event\ManipulateHeadDataEvent;
 
 #[Autoconfigure(public: true)]
@@ -68,11 +70,12 @@ class ContentJson
      */
     private function getPageDataFromRequest(ServerRequestInterface $request): array
     {
-        $frontendController = $request->getAttribute('frontend.controller');
-        if (!$frontendController instanceof TypoScriptFrontendController) {
+        $frontendPageInformation = $request->getAttribute('frontend.page.information');
+        if (!($frontendPageInformation instanceof PageInformation)) {
             return [];
         }
-        return $frontendController->cObj->data;
+
+        return $frontendPageInformation->getPageRecord();
     }
     /**
      * @param array<string, string> $data
