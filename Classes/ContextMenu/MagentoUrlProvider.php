@@ -184,7 +184,6 @@ class MagentoUrlProvider extends AbstractProvider
     protected function isExcludedDoktype(): bool
     {
         $excludeDoktypes = [
-            PageRepository::DOKTYPE_RECYCLER,
             PageRepository::DOKTYPE_SYSFOLDER,
             PageRepository::DOKTYPE_SPACER,
         ];
