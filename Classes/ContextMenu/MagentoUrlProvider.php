@@ -199,6 +199,6 @@ class MagentoUrlProvider extends AbstractProvider
         if (!isset($this->record['t3ver_state'])) {
             return false;
         }
-        return VersionState::cast($this->record['t3ver_state'])->equals(VersionState::DELETE_PLACEHOLDER);
+        return VersionState::tryFrom($this->record['t3ver_state'] ?? 0) === VersionState::DELETE_PLACEHOLDER;
     }
 }
