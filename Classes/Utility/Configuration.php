@@ -2,6 +2,7 @@
 
 namespace WebVision\WvT3unity\Utility;
 
+use TYPO3\CMS\Core\Routing\PageArguments;
 use TYPO3\CMS\Extbase\Configuration\ConfigurationManager;
 
 /**
@@ -18,7 +19,12 @@ class Configuration extends ConfigurationManager
     public static function isMagentoContent($pageType = null, $unityType = null)
     {
         if ($pageType === null) {
-            $pageType = $GLOBALS['TSFE']->type;
+            $routingAttribute = $GLOBALS['TYPO3_REQUEST']->getAttribute('routing');
+            if ($routingAttribute instanceof PageArguments) {
+                $pageType = $routingAttribute->getPageType();
+            } else {
+                return false;
+            }
         }
 
         $unityTypes = [
