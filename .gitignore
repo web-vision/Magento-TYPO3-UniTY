@@ -60,4 +60,6 @@ composer.phar
 
 /.cache/
 /Build/testing-docker/.env
+/Build/upgrade-tools/.cache
+/Build/upgrade-tools/vendor
 /composer.json.orig

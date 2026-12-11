@@ -1,0 +1,20 @@
+{
+    "name": "web-vision/wv-t3unity-upgrade-tools",
+    "description": "Rector and Fractor for the TYPO3 upgrade, removed once it is finished",
+    "type": "project",
+    "license": "proprietary",
+    "minimum-stability": "stable",
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.2.0"
+        },
+        "allow-plugins": {
+            "a9f/fractor-extension-installer": true
+        }
+    },
+    "require-dev": {
+        "a9f/typo3-fractor": "^1.1",
+        "ssch/typo3-rector": "^3.16"
+    }
+}

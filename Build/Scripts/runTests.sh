@@ -154,9 +154,12 @@ Options:
             - clean: clean up build and testing related files
             - composer: "composer" with all remaining arguments dispatched.
             - composerUpdate: "composer update", handy if host has no PHP
+            - fractor: remove TYPO3 deprecations from TypoScript, Fluid and YAML (Fractor, until the upgrade is done).
+                Without -n it also reformats every TypoScript file it reads: keep only the hunks a rule changed.
             - functional: functional tests
             - lintPhp: PHP linting
             - lintTypoScript: TypoScript linting
+            - rector: remove TYPO3 deprecations from PHP (Rector, until the upgrade is done)
             - renderDocumentation: This uses the official rendering container to render the extension documentation.
             - phpstan: phpstan analyze
             - phpstanGenerateBaseline: regenerate phpstan baseline, handy after phpstan updates
@@ -557,6 +560,25 @@ case ${TEST_SUITE} in
                 SUITE_EXIT_CODE=$?
                 ;;
         esac
+        ;;
+    fractor|rector)
+        # Rector and Fractor live in a Composer project of their own next to the project's, as they are only
+        # needed until the TYPO3 upgrade is done and must not resolve against the project's dependencies.
+        UPGRADE_TOOLS_DRY_RUN=""
+        UPGRADE_TOOLS_REPORT=""
+        if [ 0 -ne "${CGLCHECK_DRY_RUN}" ]; then
+            UPGRADE_TOOLS_DRY_RUN="--dry-run"
+            # Fractor's TypoScript printer reformats every file it reads: a dry run fails only where a rule applies.
+            if [ "${TEST_SUITE}" = "fractor" ]; then
+                UPGRADE_TOOLS_DRY_RUN="--dry-run --output-format=json"
+                UPGRADE_TOOLS_REPORT=" | php Build/upgrade-tools/fractor-check.php"
+            fi
+        fi
+        # --clear-cache: both tools cache the files they found nothing in and skip them on the next run. With
+        # --only that is per rule, so a file cached by one rule's run is never looked at by the next rule.
+        COMMAND="mkdir -p Build/upgrade-tools/.cache/${TEST_SUITE} Build/upgrade-tools/.cache/${TEST_SUITE}-container && composer install -d Build/upgrade-tools --no-progress --no-interaction --quiet && php -dxdebug.mode=off -dmemory_limit=4G Build/upgrade-tools/vendor/bin/${TEST_SUITE} process --config=Build/upgrade-tools/${TEST_SUITE}.php --no-progress-bar --clear-cache ${UPGRADE_TOOLS_DRY_RUN} $*${UPGRADE_TOOLS_REPORT}"
+        ${CONTAINER_BIN} run ${CONTAINER_COMMON_PARAMS} --name ${TEST_SUITE}-${SUFFIX} -e COMPOSER_CACHE_DIR=.cache/composer ${IMAGE_PHP} /bin/bash -c "${COMMAND}"
+        SUITE_EXIT_CODE=$?
         ;;
     lintPhp)
         COMMAND="find . -name \\*.php ! -path "./.Build/\\*" ! -path "./.cache/\\*" -print0 | xargs -0 -n1 -P4 php -dxdebug.mode=off -l >/dev/null"
