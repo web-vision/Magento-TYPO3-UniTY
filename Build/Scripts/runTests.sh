@@ -154,9 +154,12 @@ Options:
             - clean: clean up build and testing related files
             - composer: "composer" with all remaining arguments dispatched.
             - composerUpdate: "composer update", handy if host has no PHP
+            - fractor: remove TYPO3 deprecations from TypoScript, Fluid and YAML (Fractor, until the upgrade is done).
+                Without -n it also reformats every TypoScript file it reads: keep only the hunks a rule changed.
             - functional: functional tests
             - lintPhp: PHP linting
             - lintTypoScript: TypoScript linting
+            - rector: remove TYPO3 deprecations from PHP (Rector, until the upgrade is done)
             - renderDocumentation: This uses the official rendering container to render the extension documentation.
             - phpstan: phpstan analyze
             - phpstanGenerateBaseline: regenerate phpstan baseline, handy after phpstan updates
@@ -216,18 +219,19 @@ Options:
             - 15    maintained until 2027-11-11
             - 16    maintained until 2028-11-09
 
-    -t <12|13>
+    -t <14|15>
         Only with -s composerInstall|composerInstallMin|composerInstallMax
         Specifies the TYPO3 CORE Version to be used
-            - 12: (default) use TYPO3 v12
-            - 12: use TYPO3 v13
+            - 14: (default) use TYPO3 v14
+            - 15: use TYPO3 v15
 
-    -p <8.1|8.2|8.3|8.4>
+    -p <8.2|8.3|8.4|8.5|8.6>
         Specifies the PHP minor version to be used
-            - 8.1: use PHP 8.1
             - 8.2: (default) use PHP 8.2
             - 8.3: use PHP 8.3
             - 8.4: use PHP 8.4
+            - 8.5: use PHP 8.5
+            - 8.6: use PHP 8.6
 
     -x
         Only with -s functional|functionalDeprecated|unit|unitDeprecated|unitRandom|acceptance|acceptanceInstall
@@ -258,22 +262,22 @@ Options:
         Show this help.
 
 Examples:
-    # Run all core unit tests using PHP 8.1
+    # Run all core unit tests using PHP 8.2
     ./Build/Scripts/runTests.sh
     ./Build/Scripts/runTests.sh -s unit
 
     # Run all core units tests and enable xdebug (have a PhpStorm listening on port 9003!)
     ./Build/Scripts/runTests.sh -x
 
-    # Run unit tests in phpunit verbose mode with xdebug on PHP 8.1 and filter for test canRetrieveValueWithGP
-    ./Build/Scripts/runTests.sh -x -p 8.1 -e "-v --filter canRetrieveValueWithGP"
+    # Run unit tests in phpunit verbose mode with xdebug on PHP 8.2 and filter for test canRetrieveValueWithGP
+    ./Build/Scripts/runTests.sh -x -p 8.2 -e "-v --filter canRetrieveValueWithGP"
 
     # Run functional tests in phpunit with a filtered test method name in a specified file
     # example will currently execute two tests, both of which start with the search term
     ./Build/Scripts/runTests.sh -s functional -e "--filter deleteContent" typo3/sysext/core/Tests/Functional/DataHandling/Regular/Modify/ActionTest.php
 
-    # Run functional tests on postgres with xdebug, php 8.1 and execute a restricted set of tests
-    ./Build/Scripts/runTests.sh -x -p 8.1 -s functional -d postgres typo3/sysext/core/Tests/Functional/Authentication
+    # Run functional tests on postgres with xdebug, php 8.2 and execute a restricted set of tests
+    ./Build/Scripts/runTests.sh -x -p 8.2 -s functional -d postgres typo3/sysext/core/Tests/Functional/Authentication
 
     # Run functional tests on postgres 11
     ./Build/Scripts/runTests.sh -s functional -d postgres -k 11
@@ -294,7 +298,7 @@ fi
 
 # Option defaults
 TEST_SUITE="unit"
-CORE_VERSION="12"
+CORE_VERSION="14"
 DBMS="sqlite"
 PHP_VERSION="8.2"
 PHP_XDEBUG_ON=0
@@ -334,13 +338,13 @@ while getopts "a:b:s:d:i:p:t:xy:o:nhu" OPT; do
             ;;
         p)
             PHP_VERSION=${OPTARG}
-            if ! [[ ${PHP_VERSION} =~ ^(8.1|8.2|8.3|8.4)$ ]]; then
+            if ! [[ ${PHP_VERSION} =~ ^(8.2|8.3|8.4|8.5|8.6)$ ]]; then
                 INVALID_OPTIONS+=("p ${OPTARG}")
             fi
             ;;
         t)
             CORE_VERSION=${OPTARG}
-            if ! [[ ${CORE_VERSION} =~ ^(12|13)$ ]]; then
+            if ! [[ ${CORE_VERSION} =~ ^(14|15)$ ]]; then
                 INVALID_OPTIONS+=("t ${OPTARG}")
             fi
             ;;
@@ -557,6 +561,25 @@ case ${TEST_SUITE} in
                 SUITE_EXIT_CODE=$?
                 ;;
         esac
+        ;;
+    fractor|rector)
+        # Rector and Fractor live in a Composer project of their own next to the project's, as they are only
+        # needed until the TYPO3 upgrade is done and must not resolve against the project's dependencies.
+        UPGRADE_TOOLS_DRY_RUN=""
+        UPGRADE_TOOLS_REPORT=""
+        if [ 0 -ne "${CGLCHECK_DRY_RUN}" ]; then
+            UPGRADE_TOOLS_DRY_RUN="--dry-run"
+            # Fractor's TypoScript printer reformats every file it reads: a dry run fails only where a rule applies.
+            if [ "${TEST_SUITE}" = "fractor" ]; then
+                UPGRADE_TOOLS_DRY_RUN="--dry-run --output-format=json"
+                UPGRADE_TOOLS_REPORT=" | php Build/upgrade-tools/fractor-check.php"
+            fi
+        fi
+        # --clear-cache: both tools cache the files they found nothing in and skip them on the next run. With
+        # --only that is per rule, so a file cached by one rule's run is never looked at by the next rule.
+        COMMAND="mkdir -p Build/upgrade-tools/.cache/${TEST_SUITE} Build/upgrade-tools/.cache/${TEST_SUITE}-container && composer install -d Build/upgrade-tools --no-progress --no-interaction --quiet && php -dxdebug.mode=off -dmemory_limit=4G Build/upgrade-tools/vendor/bin/${TEST_SUITE} process --config=Build/upgrade-tools/${TEST_SUITE}.php --no-progress-bar --clear-cache ${UPGRADE_TOOLS_DRY_RUN} $*${UPGRADE_TOOLS_REPORT}"
+        ${CONTAINER_BIN} run ${CONTAINER_COMMON_PARAMS} --name ${TEST_SUITE}-${SUFFIX} -e COMPOSER_CACHE_DIR=.cache/composer ${IMAGE_PHP} /bin/bash -c "${COMMAND}"
+        SUITE_EXIT_CODE=$?
         ;;
     lintPhp)
         COMMAND="find . -name \\*.php ! -path "./.Build/\\*" ! -path "./.cache/\\*" -print0 | xargs -0 -n1 -P4 php -dxdebug.mode=off -l >/dev/null"
