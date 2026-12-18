@@ -1,7 +1,7 @@
 {
     "name": "web-vision/wv_t3unity",
     "type": "typo3-cms-extension",
-    "description": "TYPO3 part of the Unity extension pack. Adds Templates and classes for basic functionality.",
+    "description": "Unity - TYPO3 part of the Unity extension pack. Adds Templates and classes for basic functionality.",
     "license": [
         "GPL-2.0+"
     ],
